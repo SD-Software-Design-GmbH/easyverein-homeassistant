@@ -56,6 +56,12 @@ pytest
 
 Die Tests laufen gegen eine simulierte API.
 
+## Release
+
+1. Änderungen in `CHANGELOG.md` unter `## [Unveröffentlicht]` sammeln, in den Abschnitten `Neu`, `Verbessert`, `Behoben` und `Entfernt`, geschrieben für Vereine.
+2. Zum Release die Überschrift in `## [x.y.z] - JJJJ-MM-TT` umbenennen, darüber ein neues leeres `## [Unveröffentlicht]` setzen und die Version in `custom_components/easyverein/manifest.json` anheben.
+3. Tag `vx.y.z` pushen. Der Workflow `GitHub Release` legt das Release mit den Notes dieser Version an, und easyVerein zeigt sie im öffentlichen Changelog.
+
 ---
 
 [easyVerein](https://easyverein.com) ist ein Produkt der [SD Software-Design GmbH](https://software-design.de) · [Apache-2.0-Lizenz](LICENSE)
