@@ -13,7 +13,7 @@ DEFAULT_SCAN_INTERVAL = 30
 # and otherwise returns the same key, so refreshing daily is safe.
 TOKEN_REFRESH_INTERVAL = timedelta(days=1)
 
-# custom-filter `model` -> API endpoint. Mirrors `filtersToEndpoint` in easyverein-core.
+# custom-filter `model` -> API endpoint.
 # Filters of any other model (statistics, opos, logs, ...) are skipped.
 MODEL_ENDPOINTS = {
     "userFilter": "member",
