@@ -6,12 +6,18 @@
         "description": "Den API-Schlüssel erzeugst du in easyVerein unter [Einstellungen, API]({api_url}). Er hat die Rechte des Benutzers, mit dem du ihn erzeugst. Der Benutzer braucht Vorstandsrechte und Leserechte auf die Bereiche, die angezeigt werden sollen: Mitglieder, Adressen, Termine, Buchungen, Aufgaben, Inventar.",
         "data": {
           "token": "API-Token"
+        },
+        "data_description": {
+          "token": "Der API-Schlüssel aus easyVerein, Einstellungen, API. Die Integration erneuert ihn selbst."
         }
       },
       "reauth_confirm": {
         "title": "Neues API-Token",
         "data": {
           "token": "API-Token"
+        },
+        "data_description": {
+          "token": "Ein neuer API-Schlüssel aus easyVerein, Einstellungen, API, falls der alte gelöscht wurde oder abgelaufen ist."
         }
       }
     },
@@ -21,7 +27,8 @@
       "http_error": "easyVerein antwortet mit einem Fehler ({detail})"
     },
     "abort": {
-      "single_instance_allowed": "easyVerein ist bereits eingerichtet"
+      "single_instance_allowed": "easyVerein ist bereits eingerichtet",
+      "reauth_successful": "Das neue API-Token ist gespeichert"
     }
   },
   "entity": {
