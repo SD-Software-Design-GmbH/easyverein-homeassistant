@@ -30,6 +30,12 @@ Der Zustand eines Kalenders ist der laufende oder nächste Termin (Stand des let
 
 Unter Optionen der Integration lassen sich das Abfrageintervall ändern und einzelne Filter ausblenden.
 
+## Entfernen
+
+1. In Home Assistant unter Einstellungen → Geräte & Dienste die Integration easyVerein öffnen und über das Menü mit den drei Punkten löschen. Damit verschwinden alle Sensoren und Kalender.
+2. In HACS das Repository easyVerein entfernen und Home Assistant neu starten.
+3. Den API-Schlüssel in easyVerein unter [Einstellungen, API](https://easyverein.com/app/settings/easyVereinApi/) löschen, wenn ihn nichts anderes mehr braucht.
+
 ## API-Schlüssel und Berechtigungen
 
 Den Schlüssel erzeugst du in easyVerein unter [Einstellungen, API](https://easyverein.com/app/settings/easyVereinApi/). Er hat genau die Rechte des Benutzers, als der du beim Erzeugen angemeldet bist. Am besten legst du dafür einen eigenen Benutzer an, der nur lesen darf.

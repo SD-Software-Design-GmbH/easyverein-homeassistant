@@ -174,3 +174,84 @@ async def test_config_flow_invalid_token(hass, aioclient_mock):
         result["flow_id"], {"token": "bad"}
     )
     assert result["errors"] == {"base": "invalid_auth"}
+
+
+REFRESH_URL = "https://easyverein.com/api/v3.0/refresh-token"
+
+
+async def _submit_user_token(hass, token="tok"):
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    return await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"token": token}
+    )
+
+
+async def test_config_flow_cannot_connect(hass, aioclient_mock):
+    import aiohttp
+
+    aioclient_mock.get(REFRESH_URL, exc=aiohttp.ClientConnectionError())
+    result = await _submit_user_token(hass)
+    assert result["type"] == "form"
+    assert result["errors"] == {"base": "cannot_connect"}
+    assert result["description_placeholders"]["detail"] == "ClientConnectionError"
+
+
+async def test_config_flow_http_error(hass, aioclient_mock):
+    aioclient_mock.get(REFRESH_URL, status=500, json={})
+    result = await _submit_user_token(hass)
+    assert result["type"] == "form"
+    assert result["errors"] == {"base": "http_error"}
+    assert result["description_placeholders"]["detail"] == "HTTP 500"
+
+
+async def test_config_flow_recovers_after_an_error(hass, aioclient_mock):
+    import re
+
+    aioclient_mock.get(REFRESH_URL, status=401, json={})
+    result = await _submit_user_token(hass, "bad")
+    assert result["errors"] == {"base": "invalid_auth"}
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(re.compile(r".*"), side_effect=fake_api())
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"token": "tok"}
+    )
+    assert result["type"] == "create_entry"
+    assert result["data"] == {"token": "tok"}
+
+
+async def test_config_flow_allows_only_one_entry(hass, entry):
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    assert result["type"] == "abort"
+    assert result["reason"] == "single_instance_allowed"
+
+
+async def test_reauth_saves_the_new_token(hass, entry, aioclient_mock):
+    import re
+
+    aioclient_mock.get(REFRESH_URL, json={"Bearer": "rotated"})
+    aioclient_mock.get(re.compile(r".*"), side_effect=fake_api())
+    result = await entry.start_reauth_flow(hass)
+    assert result["step_id"] == "reauth_confirm"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"token": " new "}
+    )
+    assert result["type"] == "abort"
+    assert result["reason"] == "reauth_successful"
+    assert entry.data == {"token": "rotated"}
+
+
+async def test_reauth_rejects_an_invalid_token(hass, entry, aioclient_mock):
+    aioclient_mock.get(REFRESH_URL, status=401, json={})
+    result = await entry.start_reauth_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"token": "bad"}
+    )
+    assert result["type"] == "form"
+    assert result["errors"] == {"base": "invalid_auth"}
+    assert entry.data == {"token": "tok"}

@@ -6,12 +6,18 @@
         "description": "Create the API key in easyVerein under [Settings, API]({api_url}). It has the rights of the user you create it with. That user needs chairman rights and read access to the areas you want to show: members, addresses, events, bookings, tasks, inventory.",
         "data": {
           "token": "API token"
+        },
+        "data_description": {
+          "token": "The API key from easyVerein, Settings, API. The integration renews it on its own."
         }
       },
       "reauth_confirm": {
         "title": "New API token",
         "data": {
           "token": "API token"
+        },
+        "data_description": {
+          "token": "A new API key from easyVerein, Settings, API, if the old one was deleted or has expired."
         }
       }
     },
@@ -21,7 +27,8 @@
       "http_error": "easyVerein returned an error ({detail})"
     },
     "abort": {
-      "single_instance_allowed": "easyVerein is already set up"
+      "single_instance_allowed": "easyVerein is already set up",
+      "reauth_successful": "The new API token is saved"
     }
   },
   "entity": {

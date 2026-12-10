@@ -14,6 +14,8 @@ from .api import next_events
 from .coordinator import EasyVereinConfigEntry, EasyVereinCoordinator
 from .entity import device_info, sync_dynamic_entities
 
+PARALLEL_UPDATES = 0
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
