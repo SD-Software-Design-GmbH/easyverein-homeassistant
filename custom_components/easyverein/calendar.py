@@ -4,13 +4,22 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
+import aiohttp
 from homeassistant.components.calendar import CalendarEntity, CalendarEvent
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .api import next_events
+from .api import (
+    EasyVereinAuthError,
+    EasyVereinBadRequest,
+    EasyVereinForbidden,
+    EasyVereinRateLimited,
+    next_events,
+)
+from .const import DOMAIN
 from .coordinator import EasyVereinConfigEntry, EasyVereinCoordinator
 from .entity import device_info, sync_dynamic_entities
 
@@ -70,9 +79,23 @@ class EasyVereinCalendar(CoordinatorEntity[EasyVereinCoordinator], CalendarEntit
     async def async_get_events(
         self, hass: HomeAssistant, start_date: datetime, end_date: datetime
     ) -> list[CalendarEvent]:
-        events = await self.coordinator.client.events(
-            start_date, end_date, self._calendar_id
-        )
+        try:
+            events = await self.coordinator.client.events(
+                start_date, end_date, self._calendar_id
+            )
+        except (
+            EasyVereinAuthError,
+            EasyVereinBadRequest,
+            EasyVereinForbidden,
+            EasyVereinRateLimited,
+            aiohttp.ClientError,
+            TimeoutError,
+        ) as err:
+            if isinstance(err, EasyVereinAuthError):
+                self.coordinator.config_entry.async_start_reauth(hass)
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="events_unavailable"
+            ) from err
         return [_to_calendar_event(e) for e in events]
 
 

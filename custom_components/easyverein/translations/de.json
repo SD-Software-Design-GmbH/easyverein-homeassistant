@@ -63,8 +63,20 @@
         "data": {
           "scan_interval": "Abfrageintervall (Minuten)",
           "excluded_filters": "Filter ohne Sensor"
+        },
+        "data_description": {
+          "scan_interval": "Wie oft Sensoren und Kalender aktualisiert werden. easyVerein erlaubt 100 Abfragen pro Minute.",
+          "excluded_filters": "Diese gespeicherten Filter bekommen keinen Sensor."
         }
       }
+    }
+  },
+  "exceptions": {
+    "rate_limited": {
+      "message": "easyVerein erlaubt 100 Abfragen pro Minute. Nächster Versuch in {seconds} Sekunden."
+    },
+    "events_unavailable": {
+      "message": "Die Termine konnten nicht aus easyVerein geladen werden."
     }
   }
 }

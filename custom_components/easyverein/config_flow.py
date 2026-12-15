@@ -26,7 +26,7 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
 )
 
-from .api import EasyVereinAuthError, EasyVereinClient
+from .api import EasyVereinAuthError, EasyVereinClient, EasyVereinRateLimited
 from .const import (
     API_KEYS_URL,
     CONF_EXCLUDED_FILTERS,
@@ -103,7 +103,11 @@ class EasyVereinConfigFlow(ConfigFlow, domain=DOMAIN):
             _LOGGER.warning("easyVerein answered with an error: %r", err)
             self._detail = f"HTTP {err.status}"
             errors["base"] = "http_error"
-        except aiohttp.ClientError as err:
+        except EasyVereinRateLimited as err:
+            _LOGGER.warning("easyVerein answered with an error: %r", err)
+            self._detail = "HTTP 429"
+            errors["base"] = "http_error"
+        except (aiohttp.ClientError, TimeoutError) as err:
             _LOGGER.warning("Cannot reach easyVerein: %r", err)
             self._detail = type(err).__name__
             errors["base"] = "cannot_connect"

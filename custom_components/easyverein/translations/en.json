@@ -63,8 +63,20 @@
         "data": {
           "scan_interval": "Update interval (minutes)",
           "excluded_filters": "Filters without sensor"
+        },
+        "data_description": {
+          "scan_interval": "How often the sensors and calendars are updated. easyVerein allows 100 requests per minute.",
+          "excluded_filters": "These saved filters do not get a sensor."
         }
       }
+    }
+  },
+  "exceptions": {
+    "rate_limited": {
+      "message": "easyVerein allows 100 requests per minute. Next try in {seconds} seconds."
+    },
+    "events_unavailable": {
+      "message": "The events could not be loaded from easyVerein."
     }
   }
 }

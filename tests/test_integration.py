@@ -1,9 +1,13 @@
 """Integration tests against a fake easyVerein API (needs Home Assistant)."""
 
+import re
 from datetime import timedelta
 
+import aiohttp
 import pytest
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -80,8 +84,6 @@ def entry(hass: HomeAssistant) -> MockConfigEntry:
 
 
 async def setup(hass, entry, aioclient_mock: AiohttpClientMocker, **kwargs):
-    import re
-
     aioclient_mock.get(re.compile(r".*"), side_effect=fake_api(**kwargs))
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
@@ -150,8 +152,6 @@ async def test_options_hide_filter_and_change_interval(hass, entry, aioclient_mo
 
 
 async def test_config_flow(hass, aioclient_mock):
-    import re
-
     aioclient_mock.get(re.compile(r".*"), side_effect=fake_api())
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": "user"}
@@ -189,8 +189,6 @@ async def _submit_user_token(hass, token="tok"):
 
 
 async def test_config_flow_cannot_connect(hass, aioclient_mock):
-    import aiohttp
-
     aioclient_mock.get(REFRESH_URL, exc=aiohttp.ClientConnectionError())
     result = await _submit_user_token(hass)
     assert result["type"] == "form"
@@ -207,8 +205,6 @@ async def test_config_flow_http_error(hass, aioclient_mock):
 
 
 async def test_config_flow_recovers_after_an_error(hass, aioclient_mock):
-    import re
-
     aioclient_mock.get(REFRESH_URL, status=401, json={})
     result = await _submit_user_token(hass, "bad")
     assert result["errors"] == {"base": "invalid_auth"}
@@ -231,8 +227,6 @@ async def test_config_flow_allows_only_one_entry(hass, entry):
 
 
 async def test_reauth_saves_the_new_token(hass, entry, aioclient_mock):
-    import re
-
     aioclient_mock.get(REFRESH_URL, json={"Bearer": "rotated"})
     aioclient_mock.get(re.compile(r".*"), side_effect=fake_api())
     result = await entry.start_reauth_flow(hass)
@@ -243,6 +237,7 @@ async def test_reauth_saves_the_new_token(hass, entry, aioclient_mock):
     )
     assert result["type"] == "abort"
     assert result["reason"] == "reauth_successful"
+    await hass.async_block_till_done()
     assert entry.data == {"token": "rotated"}
 
 
@@ -255,3 +250,113 @@ async def test_reauth_rejects_an_invalid_token(hass, entry, aioclient_mock):
     assert result["type"] == "form"
     assert result["errors"] == {"base": "invalid_auth"}
     assert entry.data == {"token": "tok"}
+
+
+async def test_config_flow_timeout(hass, aioclient_mock):
+    aioclient_mock.get(REFRESH_URL, exc=TimeoutError())
+    result = await _submit_user_token(hass)
+    assert result["errors"] == {"base": "cannot_connect"}
+
+
+async def test_config_flow_rate_limited(hass, aioclient_mock):
+    aioclient_mock.get(REFRESH_URL, status=429, headers={"Retry-After": "13"})
+    result = await _submit_user_token(hass)
+    assert result["errors"] == {"base": "http_error"}
+    assert result["description_placeholders"]["detail"] == "HTTP 429"
+
+
+async def test_rate_limit_waits_as_long_as_easyverein_asks(hass, entry, aioclient_mock):
+    await setup(hass, entry, aioclient_mock)
+    coordinator = entry.runtime_data
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(
+        re.compile(r".*"), status=429, json={}, headers={"Retry-After": "13"}
+    )
+    await coordinator.async_refresh()
+    assert coordinator.last_update_success is False
+    assert coordinator.last_exception.retry_after == 13
+    assert state_of(hass, entry, "sensor", "members").state == "unavailable"
+
+    await coordinator.async_refresh()
+    assert coordinator.last_exception.retry_after is None
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(re.compile(r".*"), side_effect=fake_api())
+    await coordinator.async_refresh()
+    assert state_of(hass, entry, "sensor", "members").state == "120"
+
+
+async def test_unreachable_server_is_retried(hass, entry, aioclient_mock):
+    aioclient_mock.get(re.compile(r".*"), exc=aiohttp.ClientConnectionError())
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_rejected_token_asks_for_a_new_one(hass, entry, aioclient_mock):
+    aioclient_mock.get(re.compile(r".*"), status=401, json={})
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    [flow] = hass.config_entries.flow.async_progress()
+    assert flow["context"]["source"] == "reauth"
+
+
+async def test_rotated_token_is_saved(hass, entry, aioclient_mock):
+    aioclient_mock.get(REFRESH_URL, json={"Bearer": "rotated"})
+    aioclient_mock.get(re.compile(r".*"), side_effect=fake_api())
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.data == {"token": "rotated"}
+
+
+async def test_unload(hass, entry, aioclient_mock):
+    await setup(hass, entry, aioclient_mock)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert entry.state is ConfigEntryState.NOT_LOADED
+
+
+async def test_calendar_events_of_a_period(hass, entry, aioclient_mock):
+    await setup(hass, entry, aioclient_mock)
+    request = {
+        "entity_id": state_of(hass, entry, "calendar", "calendar").entity_id,
+        "start_date_time": dt_util.now().isoformat(),
+        "end_date_time": (dt_util.now() + timedelta(days=7)).isoformat(),
+    }
+
+    async def get_events():
+        return await hass.services.async_call(
+            "calendar", "get_events", request, blocking=True, return_response=True
+        )
+
+    [events] = (await get_events()).values()
+    assert [e["summary"] for e in events["events"]] == ["Training"]
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(re.compile(r".*"), status=429, json={})
+    with pytest.raises(HomeAssistantError) as error:
+        await get_events()
+    assert error.value.translation_key == "events_unavailable"
+    assert not hass.config_entries.flow.async_progress()
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(re.compile(r".*"), status=401, json={})
+    with pytest.raises(HomeAssistantError):
+        await get_events()
+    await hass.async_block_till_done()
+    [flow] = hass.config_entries.flow.async_progress()
+    assert flow["context"]["source"] == "reauth"
+
+
+async def test_vanished_filter_and_calendar_remove_their_entities(
+    hass, entry, aioclient_mock
+):
+    await setup(hass, entry, aioclient_mock)
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(
+        re.compile(r".*"), side_effect=fake_api(("custom-filter", "calendar"))
+    )
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert state_of(hass, entry, "sensor", "filter_1") is None
+    assert state_of(hass, entry, "calendar", "calendar_5") is None
+    assert state_of(hass, entry, "sensor", "members").state == "120"
