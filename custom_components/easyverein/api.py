@@ -10,6 +10,7 @@ from .const import BASE_URL, MODEL_ENDPOINTS
 
 PAGE_LIMIT = 100  # API maximum
 TIMEOUT = 30  # seconds per request
+DEFAULT_RETRY_AFTER = 60
 
 
 class EasyVereinAuthError(Exception):
@@ -22,6 +23,12 @@ class EasyVereinForbidden(Exception):
 
 class EasyVereinBadRequest(Exception):
     """The API rejected the request (e.g. an unknown filter parameter)."""
+
+
+class EasyVereinRateLimited(Exception):
+    def __init__(self, retry_after: int) -> None:
+        super().__init__(f"rate limit reached, retry in {retry_after} s")
+        self.retry_after = retry_after
 
 
 def member_counts(today: date) -> dict[str, dict[str, str]]:
@@ -75,6 +82,11 @@ class EasyVereinClient:
                 raise EasyVereinForbidden
             if resp.status == 400:
                 raise EasyVereinBadRequest
+            if resp.status == 429:
+                wait = resp.headers.get("Retry-After", "")
+                raise EasyVereinRateLimited(
+                    max(int(wait), 1) if wait.isdigit() else DEFAULT_RETRY_AFTER
+                )
             resp.raise_for_status()
             return await resp.json()
 

@@ -26,7 +26,7 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
 )
 
-from .api import EasyVereinAuthError, EasyVereinClient
+from .api import EasyVereinAuthError, EasyVereinClient, EasyVereinRateLimited
 from .const import (
     API_KEYS_URL,
     CONF_EXCLUDED_FILTERS,
@@ -52,8 +52,6 @@ class EasyVereinConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        if self._async_current_entries():
-            return self.async_abort(reason="single_instance_allowed")
         errors: dict[str, str] = {}
         if user_input:
             if token := await self._validate(user_input[CONF_TOKEN], errors):
@@ -97,18 +95,22 @@ class EasyVereinConfigFlow(ConfigFlow, domain=DOMAIN):
     async def _validate(self, token: str, errors: dict[str, str]) -> str | None:
         """Returns the (possibly rotated) token, or None and fills `errors`."""
         client = EasyVereinClient(async_get_clientsession(self.hass), token.strip())
+        self._detail = ""
         try:
             return await client.refresh_token()
         except EasyVereinAuthError:
             errors["base"] = "invalid_auth"
+        except EasyVereinRateLimited:
+            self._detail = "HTTP 429"
+            errors["base"] = "http_error"
         except aiohttp.ClientResponseError as err:
-            _LOGGER.warning("easyVerein answered with an error: %r", err)
             self._detail = f"HTTP {err.status}"
             errors["base"] = "http_error"
-        except aiohttp.ClientError as err:
-            _LOGGER.warning("Cannot reach easyVerein: %r", err)
+        except (aiohttp.ClientError, TimeoutError) as err:
             self._detail = type(err).__name__
             errors["base"] = "cannot_connect"
+        if self._detail:
+            _LOGGER.warning("Could not check the easyVerein token: %s", self._detail)
         return None
 
 

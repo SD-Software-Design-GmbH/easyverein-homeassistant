@@ -26,9 +26,28 @@ Der Zustand eines Kalenders ist der laufende oder nächste Termin (Stand des let
 
 ## Installation
 
-Über HACS als benutzerdefiniertes Repository (Typ Integration) hinzufügen, danach unter Geräte & Dienste die Integration easyVerein anlegen und einen API-Schlüssel eintragen.
+1. In HACS nach **easyVerein** suchen und die Integration herunterladen. Wird sie nicht gefunden, dieses Repository in HACS als benutzerdefiniertes Repository (Typ Integration) hinzufügen.
+2. Home Assistant neu starten.
+3. Unter Einstellungen → Geräte & Dienste die Integration easyVerein hinzufügen und den API-Schlüssel eintragen.
 
-Unter Optionen der Integration lassen sich das Abfrageintervall ändern und einzelne Filter ausblenden.
+Benötigt Home Assistant 2025.12 oder neuer.
+
+| Eingabe beim Einrichten | Bedeutung |
+|---|---|
+| API-Token | der API-Schlüssel aus easyVerein, siehe [API-Schlüssel und Berechtigungen](#api-schlüssel-und-berechtigungen) |
+
+## Optionen
+
+| Option | Standard | Bedeutung |
+|---|---|---|
+| Abfrageintervall | 30 Minuten | 5 bis 1440 Minuten. Jeder Sensor und jeder Kalender kostet pro Abruf eine Anfrage, easyVerein erlaubt 100 pro Minute. |
+| Filter ohne Sensor | keine | gespeicherte Filter, die keinen Sensor bekommen sollen |
+
+## Entfernen
+
+1. In Home Assistant unter Einstellungen → Geräte & Dienste die Integration easyVerein öffnen und über das Menü mit den drei Punkten löschen. Damit verschwinden alle Sensoren und Kalender.
+2. In HACS das Repository easyVerein entfernen und Home Assistant neu starten.
+3. Den API-Schlüssel in easyVerein unter [Einstellungen, API](https://easyverein.com/app/settings/easyVereinApi/) löschen, wenn ihn nichts anderes mehr braucht.
 
 ## API-Schlüssel und Berechtigungen
 
@@ -46,6 +65,12 @@ Der Benutzer braucht Vorstandsrechte, weil die gespeicherten Filter nur für Vor
 Fehlt das Recht für einen Bereich, fehlen nur die zugehörigen Sensoren. Die Integration läuft normal weiter.
 
 Der Schlüssel ist 30 Tage gültig. Die Integration erneuert ihn selbst und speichert den neuen Wert.
+
+## Wenn etwas nicht klappt
+
+- **Alle Werte sind nicht verfügbar:** easyVerein war beim letzten Abruf nicht erreichbar oder die Grenze von 100 Anfragen pro Minute war erreicht. Die Integration versucht es von selbst wieder, bei der Grenze einmal nach der Wartezeit, die easyVerein vorgibt, danach im normalen Abrufintervall.
+- **Home Assistant fragt nach einem neuen Token:** Der Schlüssel wurde gelöscht oder ist abgelaufen, zum Beispiel weil Home Assistant länger als zwei Wochen aus war. Neuen Schlüssel anlegen und eintragen, die Sensoren bleiben erhalten.
+- **Ein Sensor oder Kalender fehlt:** Dem Benutzer des Schlüssels fehlt das Leserecht für den Bereich.
 
 ## Entwicklung
 

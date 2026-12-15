@@ -8,8 +8,9 @@ from custom_components.easyverein import api
 
 
 class FakeResponse:
-    def __init__(self, status, payload):
+    def __init__(self, status, payload, headers=None):
         self.status, self._payload = status, payload
+        self.headers = headers or {}
 
     async def __aenter__(self):
         return self
@@ -60,6 +61,16 @@ async def test_count_asks_for_one_row_and_returns_count():
 async def test_status_codes_map_to_errors(status, error):
     with pytest.raises(error):
         await client({"member": (status, {})}).count("member")
+
+
+@pytest.mark.parametrize(
+    ("headers", "seconds"),
+    [({"Retry-After": "13"}, 13), ({}, 60), ({"Retry-After": "soon"}, 60)],
+)
+async def test_rate_limit_carries_the_waiting_time(headers, seconds):
+    with pytest.raises(api.EasyVereinRateLimited) as error:
+        await client({"member": (429, {}, headers)}).count("member")
+    assert error.value.retry_after == seconds
 
 
 async def test_403_on_refresh_means_expired_token():

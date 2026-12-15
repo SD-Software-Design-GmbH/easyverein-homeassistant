@@ -21,6 +21,7 @@ from .api import (
     EasyVereinBadRequest,
     EasyVereinClient,
     EasyVereinForbidden,
+    EasyVereinRateLimited,
     member_counts,
 )
 from .const import (
@@ -70,6 +71,13 @@ class EasyVereinCoordinator(DataUpdateCoordinator[EasyVereinData]):
             return await self._fetch()
         except EasyVereinAuthError as err:
             raise ConfigEntryAuthFailed from err
+        except EasyVereinRateLimited as err:
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="rate_limited",
+                translation_placeholders={"seconds": str(err.retry_after)},
+                retry_after=err.retry_after if self.last_update_success else None,
+            ) from err
         except aiohttp.ClientError as err:
             raise UpdateFailed(err) from err
 
