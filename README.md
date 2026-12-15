@@ -26,7 +26,11 @@ Der Zustand eines Kalenders ist der laufende oder nächste Termin (Stand des let
 
 ## Installation
 
-Über HACS als benutzerdefiniertes Repository (Typ Integration) hinzufügen, danach unter Geräte & Dienste die Integration easyVerein anlegen. Benötigt Home Assistant 2025.12 oder neuer.
+1. In HACS nach **easyVerein** suchen und die Integration herunterladen. Wird sie nicht gefunden, dieses Repository in HACS als benutzerdefiniertes Repository (Typ Integration) hinzufügen.
+2. Home Assistant neu starten.
+3. Unter Einstellungen → Geräte & Dienste die Integration easyVerein hinzufügen und den API-Schlüssel eintragen.
+
+Benötigt Home Assistant 2025.12 oder neuer.
 
 | Eingabe beim Einrichten | Bedeutung |
 |---|---|

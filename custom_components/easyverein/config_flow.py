@@ -95,22 +95,22 @@ class EasyVereinConfigFlow(ConfigFlow, domain=DOMAIN):
     async def _validate(self, token: str, errors: dict[str, str]) -> str | None:
         """Returns the (possibly rotated) token, or None and fills `errors`."""
         client = EasyVereinClient(async_get_clientsession(self.hass), token.strip())
+        self._detail = ""
         try:
             return await client.refresh_token()
         except EasyVereinAuthError:
             errors["base"] = "invalid_auth"
-        except aiohttp.ClientResponseError as err:
-            _LOGGER.warning("easyVerein answered with an error: %r", err)
-            self._detail = f"HTTP {err.status}"
-            errors["base"] = "http_error"
-        except EasyVereinRateLimited as err:
-            _LOGGER.warning("easyVerein answered with an error: %r", err)
+        except EasyVereinRateLimited:
             self._detail = "HTTP 429"
             errors["base"] = "http_error"
+        except aiohttp.ClientResponseError as err:
+            self._detail = f"HTTP {err.status}"
+            errors["base"] = "http_error"
         except (aiohttp.ClientError, TimeoutError) as err:
-            _LOGGER.warning("Cannot reach easyVerein: %r", err)
             self._detail = type(err).__name__
             errors["base"] = "cannot_connect"
+        if self._detail:
+            _LOGGER.warning("Could not check the easyVerein token: %s", self._detail)
         return None
 
 

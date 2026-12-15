@@ -10,11 +10,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
+from multidict import CIMultiDict, CIMultiDictProxy
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMocker,
     AiohttpClientMockResponse,
 )
+from yarl import URL
 
 from custom_components.easyverein.const import DOMAIN
 
@@ -250,6 +252,24 @@ async def test_reauth_rejects_an_invalid_token(hass, entry, aioclient_mock):
     assert result["type"] == "form"
     assert result["errors"] == {"base": "invalid_auth"}
     assert entry.data == {"token": "tok"}
+
+
+@pytest.mark.parametrize("status", [429, 500])
+async def test_config_flow_keeps_the_token_out_of_the_log(
+    hass, aioclient_mock, caplog, status
+):
+    headers = CIMultiDict({"Authorization": "Bearer secret-token"})
+    request = aiohttp.RequestInfo(
+        URL(REFRESH_URL), "GET", CIMultiDictProxy(headers), URL(REFRESH_URL)
+    )
+    aioclient_mock.get(
+        REFRESH_URL,
+        exc=aiohttp.ClientResponseError(request, (), status=status),
+    )
+    result = await _submit_user_token(hass, "secret-token")
+    assert result["errors"] == {"base": "http_error"}
+    assert f"HTTP {status}" in caplog.text
+    assert "secret-token" not in caplog.text
 
 
 async def test_config_flow_timeout(hass, aioclient_mock):
