@@ -9,6 +9,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.selector import TextSelector, TextSelectorType
 from homeassistant.util import dt as dt_util
 from multidict import CIMultiDict, CIMultiDictProxy
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -164,6 +165,24 @@ async def test_config_flow(hass, aioclient_mock):
     assert result["type"] == "create_entry"
     assert result["data"] == {"token": "tok"}
 
+
+
+def _token_selector(result):
+    return next(
+        value for key, value in result["data_schema"].schema.items() if key == "token"
+    )
+
+
+async def test_config_flows_mask_the_token(hass, entry):
+    reauth = await entry.start_reauth_flow(hass)
+    await hass.config_entries.async_remove(entry.entry_id)
+    user = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    for result in (user, reauth):
+        selector = _token_selector(result)
+        assert isinstance(selector, TextSelector)
+        assert selector.config["type"] == TextSelectorType.PASSWORD
 
 async def test_config_flow_invalid_token(hass, aioclient_mock):
     aioclient_mock.get(
