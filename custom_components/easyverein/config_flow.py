@@ -24,6 +24,9 @@ from homeassistant.helpers.selector import (
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
 )
 
 from .api import EasyVereinAuthError, EasyVereinClient, EasyVereinRateLimited
@@ -37,7 +40,13 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-SCHEMA = vol.Schema({vol.Required(CONF_TOKEN): str})
+SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_TOKEN): TextSelector(
+            TextSelectorConfig(type=TextSelectorType.PASSWORD)
+        )
+    }
+)
 
 
 class EasyVereinConfigFlow(ConfigFlow, domain=DOMAIN):
